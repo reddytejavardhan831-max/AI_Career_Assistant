@@ -51,3 +51,33 @@ def improve_resume(resume_data):
         })
 
     return suggestions
+
+# sections that a complete resume should have (label shown to the user : key in the parsed data)
+RESUME_SECTIONS = {
+    "Summary": "summary",
+    "Skills": "skills",
+    "Education": "education",
+    "Experience": "experience",
+    "Projects": "projects",
+    "Soft Skills": "soft_skills",
+    "Certifications": "certifications",
+    "Achievements": "achievements",
+    "Links": "links",
+}
+
+
+def completeness_score(resume_data):
+    """Percentage of the standard resume sections that are present."""
+
+    found = []
+    missing = []
+
+    for label, key in RESUME_SECTIONS.items():
+        if resume_data.get(key):
+            found.append(label)
+        else:
+            missing.append(label)
+
+    score = round(len(found) / len(RESUME_SECTIONS) * 100)
+
+    return score, found, missing

@@ -39,7 +39,11 @@ def parse_resume(uploaded_file):
     resume_text = ""
 
     for page in pdf_reader.pages:
-        resume_text += page.extract_text()
+        resume_text += page.extract_text() or ""    # extract_text() can return None for an empty page
+
+    if not resume_text.strip():
+        # happens with scanned (image-only) PDFs, there is no text to read
+        raise ValueError("No text found in this PDF. It may be a scanned image.")
 
     prompt = f"""
     Extract the following details from this resume:

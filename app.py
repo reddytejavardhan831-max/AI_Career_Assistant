@@ -1,15 +1,19 @@
 import streamlit as st
 from parse import parse_resume
-from Semantic import find_matching_jobs
+from Semantic import find_matching_jobs, find_missing_skills
 from rag_langchain import ask_rag
-from resume_improver import improve_resume
+from resume_improver import improve_resume, completeness_score
 
 st.set_page_config(
     page_title="AI Career Assistant"
 )
 
 st.title("AI Career Assistant")
-st.write("Choose a task below:")
+st.write(
+    "An AI-based tool that reads a resume, suggests improvements, "
+    "finds matching jobs and answers career questions."
+)
+st.caption("Built with Python, Streamlit, Google Gemini, FAISS and LangChain")
 
 task = st.selectbox(
     "Select Task",
@@ -24,7 +28,13 @@ task = st.selectbox(
 #-----------------------------------------------TASK 1 (Resume Parsing) -------------------------------------------------
 if task == "Resume Parsing":
 
-    st.header(" Resume Parsing")
+    st.header("Resume Parsing")
+
+    st.write(
+        "Upload a PDF resume and the important details are extracted from it "
+        "and shown in a structured format."
+    )
+    st.caption("Concepts used: PDF text extraction, Gemini API, structured JSON output")
 
     uploaded_file = st.file_uploader(
         "Upload your Resume (PDF)",
@@ -33,26 +43,37 @@ if task == "Resume Parsing":
 
     if uploaded_file is not None:
 
-        st.success("Resume uploaded successfully!")
+        st.success("Resume uploaded successfully.")
 
-        if st.button("▶ Start Parsing"):
+        if st.button("Start Parsing"):
 
-            with st.spinner("Parsing your resume..."):
+            try:
+                with st.spinner("Parsing your resume..."):
 
-                resume_data = parse_resume(uploaded_file)
+                    resume_data = parse_resume(uploaded_file)
 
-            st.subheader(" Parsed Resume")
+            except ValueError as error:
+                st.error(str(error))
+                st.stop()
+
+            except Exception:
+                st.error("Could not parse the resume. Please check the PDF file and your API key.")
+                st.stop()
+
+            st.subheader("Parsed Resume")
 
             st.write("### Personal Information")
 
-            st.write(f"**Name:** {resume_data.get('name') or 'Not available'}")
+            col1, col2, col3 = st.columns(3)
 
-            st.write(f"**Email:** {resume_data.get('email') or 'Not available'}")
+            col1.write(f"**Name:** {resume_data.get('name') or 'Not available'}")
 
-            st.write(f"**Phone:** {resume_data.get('phone') or 'Not available'}")
+            col2.write(f"**Email:** {resume_data.get('email') or 'Not available'}")
+
+            col3.write(f"**Phone:** {resume_data.get('phone') or 'Not available'}")
 
 
-            st.write("###  Skills")
+            st.write("### Skills")
 
             skills = resume_data.get("skills") or []
 
@@ -62,7 +83,7 @@ if task == "Resume Parsing":
                 st.write("Not available")
 
 
-            st.write("###  Education")
+            st.write("### Education")
 
             education = resume_data.get("education") or []
 
@@ -73,7 +94,7 @@ if task == "Resume Parsing":
                 st.write("Not available")
 
 
-            st.write("###  Experience")
+            st.write("### Experience")
 
             experience = resume_data.get("experience") or []
 
@@ -84,7 +105,7 @@ if task == "Resume Parsing":
                 st.write("Not available")
 
 
-            st.write("###  Projects")
+            st.write("### Projects")
 
             projects = resume_data.get("projects") or []
 
@@ -97,7 +118,13 @@ if task == "Resume Parsing":
 #----------------------------------------TASK 2 (Resume Improvement) ---------------------------------------
 elif task == "Resume Improvement":
 
-    st.header(" Resume Improvement")
+    st.header("Resume Improvement")
+
+    st.write(
+        "Upload a PDF resume to check which important sections are missing "
+        "and get suggestions on what to add."
+    )
+    st.caption("Concepts used: resume parsing, rule-based analysis")
 
     uploaded_file = st.file_uploader(
         "Upload your Resume (PDF)",
@@ -106,17 +133,38 @@ elif task == "Resume Improvement":
 
     if uploaded_file is not None:
 
-        st.success("Resume uploaded successfully!")
+        st.success("Resume uploaded successfully.")
 
-        if st.button("▶ Analyze Resume"):
+        if st.button("Analyze Resume"):
 
-            with st.spinner("Analyzing your resume..."):
+            try:
+                with st.spinner("Analyzing your resume..."):
 
-                resume_data = parse_resume(uploaded_file)
+                    resume_data = parse_resume(uploaded_file)
 
-                suggestions = improve_resume(resume_data)
+                    suggestions = improve_resume(resume_data)
 
-            st.subheader(" Resume Improvement Suggestions")
+                    score, found, missing = completeness_score(resume_data)
+
+            except ValueError as error:
+                st.error(str(error))
+                st.stop()
+
+            except Exception:
+                st.error("Could not analyze the resume. Please check the PDF file and your API key.")
+                st.stop()
+
+            st.subheader("Resume Completeness")
+
+            st.write(f"**Score:** {score}% ({len(found)} of {len(found) + len(missing)} sections found)")
+
+            st.write(f"**Sections found:** {', '.join(found) if found else 'None'}")
+
+            st.write(f"**Sections missing:** {', '.join(missing) if missing else 'None'}")
+
+            st.caption("The score is the percentage of standard resume sections that are present.")
+
+            st.subheader("Suggestions")
 
             if suggestions:
 
@@ -126,13 +174,19 @@ elif task == "Resume Improvement":
 
             else:
                 st.write(
-                    " Your resume contains all the major sections!"
+                    "Your resume contains all the major sections."
                 )
 
 #-------------------------------TASK 3 (Semantic Search) ----------------------------------------------------
 elif task == "Semantic Search":
 
-    st.header(" Semantic Job Search")
+    st.header("Semantic Job Search")
+
+    st.write(
+        "Upload a PDF resume to find the jobs that best match your skills and projects, "
+        "and see which skills you still need to learn."
+    )
+    st.caption("Concepts used: embeddings, FAISS similarity search")
 
     uploaded_file = st.file_uploader(
         "Upload your Resume (PDF)",
@@ -141,25 +195,39 @@ elif task == "Semantic Search":
 
     if uploaded_file is not None:
 
-        st.success("Resume uploaded successfully!")
+        st.success("Resume uploaded successfully.")
 
-        if st.button("▶ Start Job Matching"):
+        if st.button("Start Job Matching"):
 
-            with st.spinner("Analyzing your resume and finding matching jobs..."):
+            try:
+                with st.spinner("Analyzing your resume and finding matching jobs..."):
 
-                resume_data = parse_resume(uploaded_file)
+                    resume_data = parse_resume(uploaded_file)
 
-                current_skills = resume_data.get("skills") or []
-                projects = resume_data.get("projects") or []
+                    current_skills = resume_data.get("skills") or []
+                    projects = resume_data.get("projects") or []
 
-                query = f"""
-                Candidate Skills: {", ".join(current_skills)}
-                Projects: {", ".join(projects)}
-                """
+                    query = f"""
+                    Candidate Skills: {", ".join(current_skills)}
+                    Projects: {", ".join(projects)}
+                    """
 
-                matching_jobs = find_matching_jobs(query)
+                    matching_jobs = find_matching_jobs(query)
 
-            st.subheader(" Top Matching Jobs")
+            except ValueError as error:
+                st.error(str(error))
+                st.stop()
+
+            except Exception:
+                st.error("Could not find matching jobs. Please check the PDF file and your API key.")
+                st.stop()
+
+            st.subheader("Top Matching Jobs")
+
+            st.caption(
+                "Match score shows how close the job is to your skills and projects "
+                "(semantic similarity between the resume and the job)."
+            )
 
             for i, job in enumerate(matching_jobs, 1):
 
@@ -168,34 +236,22 @@ elif task == "Semantic Search":
                     for skill in job["skills"].split(",")
                 ]
 
-                missing_skills = [
-                    skill
-                    for skill in required_skills
-                    if skill.lower() not in [
-                        s.lower() for s in current_skills
-                    ]
-                ]
+                missing_skills = find_missing_skills(required_skills, current_skills)
 
                 st.markdown(f"### {i}. {job['role']}")
 
+                st.write(f"**Match Score:** {job['similarity_score'] * 100:.0f}%")
+
+                st.write(f"**Required Skills:** {job['skills']}")
+
                 st.write(
-                    f"**Current Skills:** "
+                    f"**Your Skills:** "
                     f"{', '.join(current_skills) if current_skills else 'Not available'}"
                 )
 
                 st.write(
-                    f"**Required Skills:** "
-                    f"{job['skills']}"
-                )
-
-                st.write(
-                    f"**Missing Skills:** "
-                    f"{', '.join(missing_skills) if missing_skills else 'None '}"
-                )
-
-                st.write(
-                    f"**Similarity Score:** "
-                    f"{job['similarity_score'] * 100:.2f}%"
+                    f"**Skills to Learn:** "
+                    f"{', '.join(missing_skills) if missing_skills else 'None, you already have all the required skills'}"
                 )
 
                 st.divider()
@@ -204,22 +260,47 @@ elif task == "Semantic Search":
 
 elif task == "RAG chatbot":
 
-    st.header(" RAG Career Mentor")
+    st.header("RAG Career Mentor")
+
+    st.write(
+        "Ask a career-related question. The answer is generated only from the "
+        "career notes stored in this project."
+    )
+    st.caption("Concepts used: RAG, text chunking, embeddings, FAISS retrieval, Gemini")
+
+    st.write(
+        "Examples: How do I prepare for a technical interview? "
+        "What should a fresher put in a resume? How do I get my first internship?"
+    )
 
     query = st.text_input(
         "Ask a career-related question:"
     )
 
-    if st.button("▶ Get Answer"):
+    if st.button("Get Answer"):
 
         if query.strip():
 
-            with st.spinner("Thinking..."):
+            try:
+                with st.spinner("Searching the career notes..."):
 
-                answer = ask_rag(query)
+                    answer, sources = ask_rag(query)
 
-            st.subheader(" Answer")
+            except Exception:
+                st.error("Could not get an answer. Please check your API key and try again.")
+                st.stop()
+
+            st.subheader("Answer")
             st.write(answer)
+
+            st.subheader("Sources")
+            st.caption("These are the parts of the career notes that were used to create the answer.")
+
+            for doc in sources:
+                file_name = doc.metadata.get("source", "career notes").replace("\\", "/").split("/")[-1]
+
+                with st.expander(file_name):
+                    st.write(doc.page_content)
 
         else:
             st.warning("Please enter a question.")

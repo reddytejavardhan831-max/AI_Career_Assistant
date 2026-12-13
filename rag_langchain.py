@@ -34,7 +34,14 @@ text_splitter = RecursiveCharacterTextSplitter(     # used to convert documents 
 )
 chunks = text_splitter.split_documents(documents)   # divides the documents into chunks by using 'text_splitter'
 
+retriever = None        # the retriever is created only once and then reused for every question
+
 def get_retriever():
+    global retriever
+
+    if retriever is not None:
+        return retriever
+
     index_path = "faiss_index"          # stores the FAISS index
 
     # this is used not to create index every time
@@ -52,9 +59,11 @@ def get_retriever():
 
         vector_store.save_local(index_path)     # saves vectore store locally
 
-    return vector_store.as_retriever(       # retireves the most relavent chunks
+    retriever = vector_store.as_retriever(       # retireves the most relavent chunks
         search_kwargs={"k": 3}
     )
+
+    return retriever
 
 
 llm = ChatGoogleGenerativeAI(       # creating LLM (gemini language model)
@@ -74,6 +83,9 @@ def ask_rag(query):
     prompt = f"""
     Answer the question using only the following context.
 
+    If the answer is not available in the context, say:
+    "I don't have enough information in my knowledge base to answer this question."
+
     CONTEXT:
     {context}
 
@@ -83,4 +95,11 @@ def ask_rag(query):
 
     response = llm.invoke(prompt)
 
-    return response.content[0]["text"]
+    content = response.content
+
+    if isinstance(content, str):            # some models return plain text
+        answer = content
+    else:                                   # others return a list of parts
+        answer = "".join(part["text"] for part in content if isinstance(part, dict) and "text" in part)
+
+    return answer, retrieved_docs           # the chunks are returned so the app can show its sources
